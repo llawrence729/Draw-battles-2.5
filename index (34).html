@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Battle Draw</title>
+<style>body{font-family:system-ui,sans-serif;margin:2rem;color:#1a1a1a}#load-error{color:#b91c1c}</style>
+</head>
+<body>
+<p id="load-status">Loading Battle Draw…</p>
+<p id="load-error" hidden>Battle Draw could not be loaded. Please check your internet connection and reload.</p>
+<script>
+(async()=>{
+  const sourceUrl='https://raw.githubusercontent.com/llawrence729/Draw-battles-2.0/c3f77a8fe4625c938fe2e2b691245e8ec0c4bd0c/index.html';
+  const guptaCode=String.raw`
+// Gupta Emperor royal summons; keep population bounded to protect performance.
+if(Array.isArray(CATALOG.legendary)&&!CATALOG.legendary.some(unit=>unit.id==='gupta-emperor')){
+  CATALOG.legendary.push(make('gupta-emperor','Gupta Emperor','👑',180000,2600,88,.8,150,44));
+}
+function guptaEmpireCount(team,id){return units.filter(unit=>unit.team===team&&unit.id===id&&unit.hp>0).length;}
+function guptaEmpireSummon(owner,id,name,emoji,hp,dmg,range,speed,cd,size,options){
+  if(units.length>=100)return null;
+  const caps={'gupta-king':3,'gupta-knight':6,'gupta-aarav':8,'gupta-choso':8,'gupta-nada':12,'mantra':8,'awakened-darsh':6,'kai':8,'key':8,'gupta-large-darsh':3};
+  if(guptaEmpireCount(owner.team,id)>=(caps[id]||8))return null;
+  const angle=Math.random()*Math.PI*2;
+  const summoned=make(id,name,emoji,hp,dmg,range,speed,cd,size,options||{});
+  summoned.team=owner.team;
+  summoned.x=Math.max(size+8,Math.min(W-size-8,owner.x+Math.cos(angle)*(owner.size+size+14)));
+  summoned.y=Math.max(size+8,Math.min(H-size-8,owner.y+Math.sin(angle)*(owner.size+size+14)));
+  summoned.hp=summoned.maxHp||hp;summoned.cooldown=0;summoned.facing=Math.cos(angle)>=0?1:-1;
+  units.push(summoned);
+  spawnParticles(summoned.x,summoned.y,id==='gupta-large-darsh'?'#f97316':'#fbbf24',14,5,22);
+  return summoned;
+}
+const guptaEmperorChoices=[
+  ['gupta-king','Gupta King','👑',22000,540,480,.85,48,30],
+  ['mantra','Mantra','🌀',9000,420,58,6,26,15],
+  ['awakened-darsh','Awakened Darsh','⚡',16000,600,320,3.8,56,25],
+  ['kai','Kai','🏀',1800,120,9999,1,48,16,{proj:'basketball'}],
+  ['key','Key','🔑',4200,680,80,20,4,24],
+  ['gupta-large-darsh','Large Darsh','🇮🇳',42000,1800,190,1.15,90,38]
+];
+const attackBeforeGuptaLargeDarsh=attack;
+attack=function(unit,target){
+  if(unit.id==='gupta-large-darsh'){
+    const x=target.x,y=target.y;unit.guptaQuake={x,y,frames:18};
+    for(const enemy of units){if(enemy.team===unit.team||enemy.hp<=0)continue;if(Math.hypot(enemy.x-x,enemy.y-y)<=180+enemy.size){enemy.hp=Math.max(0,enemy.hp-unit.dmg);enemy.paralyzed=Math.max(enemy.paralyzed||0,30);spawnParticles(enemy.x,enemy.y,'#f97316',14,6,22);}}
+    spawnParticles(x,y,'#fb923c',26,8,32);return;
+  }
+  if(unit.id==='kai'){unit.facing=target.x>=unit.x?1:-1;target.hp=Math.max(0,target.hp-unit.dmg);spawnParticles(target.x,target.y,'#f97316',14,5,20);spawnParticles(unit.x,unit.y,'#fdba74',7,3,14);return;}
+  if(unit.id==='mantra'){
+    unit.facing=target.x>=unit.x?1:-1;target.hp=Math.max(0,target.hp-unit.dmg);target.paralyzed=Math.max(target.paralyzed||0,90);
+    const dx=target.x-unit.x,dy=target.y-unit.y,d=Math.max(1,Math.hypot(dx,dy));
+    target.x=Math.max(target.size+12,Math.min(W-target.size-12,target.x+dx/d*78));target.y=Math.max(target.size+12,Math.min(H-target.size-12,target.y+dy/d*78));spawnParticles(target.x,target.y,'#8b5cf6',22,6,28);return;
+  }
+  if(unit.id==='key'){unit.facing=target.x>=unit.x?1:-1;target.hp=Math.max(0,target.hp-unit.dmg);target.paralyzed=Math.max(target.paralyzed||0,18);spawnParticles(target.x,target.y,'#facc15',12,5,18);return;}
+  return attackBeforeGuptaLargeDarsh(unit,target);
+};
+const stepBeforeGuptaEmperor=step;
+step=function(){
+  stepBeforeGuptaEmperor();if(!running)return;
+  for(const unit of [...units]){
+    if(unit.hp<=0)continue;
+    if(unit.id==='gupta-emperor'){
+      unit.emperorSummonTimer=(unit.emperorSummonTimer??90)-1;
+      if(unit.emperorSummonTimer<=0){unit.emperorSummonTimer=90;const kings=guptaEmperorChoices.find(entry=>entry[0]==='gupta-king');if(guptaEmpireCount(unit.team,'gupta-king')<3){guptaEmpireSummon(unit,...kings);continue;}const available=guptaEmperorChoices.filter(entry=>entry[0]!=='gupta-king'&&guptaEmpireCount(unit.team,entry[0])<(entry[0]==='gupta-large-darsh'?3:8));if(available.length)guptaEmpireSummon(unit,...available[Math.floor(Math.random()*available.length)]);}
+    }else if(unit.id==='gupta-king'){
+      unit.guardedRecruitTimer=(unit.guardedRecruitTimer??150)-1;
+      if(unit.guardedRecruitTimer<=0){unit.guardedRecruitTimer=150;const recruit=guptaEmpireCount(unit.team,'gupta-aarav')<=guptaEmpireCount(unit.team,'gupta-choso')?['gupta-aarav','Aarav','📚',2400,220,480,2.7,90,19,{proj:'aplus'}]:['gupta-choso','Choso','🩸',4200,360,520,2.6,78,21];guptaEmpireSummon(unit,...recruit);if(guptaEmpireCount(unit.team,'gupta-knight')<6)guptaEmpireSummon(unit,'gupta-knight','Gupta Knight','🛡️',32000,1500,100,1.8,58,34);}
+    }else if(unit.id==='gupta-knight'){
+      unit.knightNadaTimer=(unit.knightNadaTimer??180)-1;if(unit.knightNadaTimer<=0){unit.knightNadaTimer=180;guptaEmpireSummon(unit,'gupta-nada','Nada','⚡',1800,240,28,5.5,26,10);}
+    }
+    if(unit.id==='gupta-large-darsh'&&unit.guptaQuake&&unit.guptaQuake.frames>0)unit.guptaQuake.frames--;
+  }
+};
+const renderBeforeGuptaEmperor=render;
+render=function(){renderBeforeGuptaEmperor();for(const unit of units){if(unit.hp<=0)continue;if(unit.id==='gupta-large-darsh'&&unit.guptaQuake&&unit.guptaQuake.frames>0){const quake=unit.guptaQuake;ctx.save();ctx.globalAlpha=quake.frames/20;ctx.beginPath();ctx.arc(quake.x,quake.y,180-quake.frames*5,0,Math.PI*2);ctx.strokeStyle='#fb923c';ctx.lineWidth=10;ctx.shadowColor='#f97316';ctx.shadowBlur=22;ctx.stroke();ctx.restore();}if(unit.id==='gupta-emperor'){ctx.save();ctx.globalAlpha=.35;ctx.beginPath();ctx.arc(unit.x,unit.y,unit.size+15+Math.sin((animTick||0)*.08)*5,0,Math.PI*2);ctx.strokeStyle='#facc15';ctx.lineWidth=5;ctx.shadowColor='#f59e0b';ctx.shadowBlur=22;ctx.stroke();ctx.restore();}}};
+`;
+  const combatFix=String.raw`
+// Give summoned Kai a visible basketball attack and summoned Choso his Piercing Blood beam.
+const guptaKaiShots=[];
+const attackBeforeGuptaCombatFix=attack;
+attack=function(unit,target){
+  if(unit.id==='kai'){
+    const dx=target.x-unit.x,dy=target.y-unit.y,d=Math.max(1,Math.hypot(dx,dy));
+    unit.facing=dx>=0?1:-1;
+    guptaKaiShots.push({x:unit.x,y:unit.y,startX:unit.x,startY:unit.y,endX:target.x,endY:target.y,team:unit.team,target,damage:unit.dmg,frames:0,duration:12});
+    if(guptaKaiShots.length>24)guptaKaiShots.shift();
+    spawnParticles(unit.x,unit.y,'#f97316',8,3,16);return;
+  }
+  if(unit.id==='gupta-choso'){
+    let dx=target.x-unit.x,dy=target.y-unit.y,d=Math.max(1,Math.hypot(dx,dy));dx/=d;dy/=d;
+    const edgeX=dx>0?(W-unit.x)/dx:dx<0?-unit.x/dx:Infinity;
+    const edgeY=dy>0?(H-unit.y)/dy:dy<0?-unit.y/dy:Infinity;
+    const distance=Math.max(0,Math.min(edgeX,edgeY)),endX=unit.x+dx*distance,endY=unit.y+dy*distance;
+    unit.facing=dx>=0?1:-1;unit.guptaBloodBeam={x1:unit.x,y1:unit.y,x2:endX,y2:endY,frames:12};
+    for(const enemy of units){if(enemy.team===unit.team||enemy.hp<=0)continue;const vx=endX-unit.x,vy=endY-unit.y,l2=vx*vx+vy*vy,t=l2?Math.max(0,Math.min(1,((enemy.x-unit.x)*vx+(enemy.y-unit.y)*vy)/l2)):0;if(Math.hypot(enemy.x-(unit.x+t*vx),enemy.y-(unit.y+t*vy))<=enemy.size+12){enemy.hp=Math.max(0,enemy.hp-unit.dmg);spawnParticles(enemy.x,enemy.y,'#b91c1c',10,4,18);}}
+    spawnParticles(unit.x,unit.y,'#dc2626',10,3,16);return;
+  }
+  return attackBeforeGuptaCombatFix(unit,target);
+};
+const stepBeforeGuptaCombatFix=step;
+step=function(){
+  stepBeforeGuptaCombatFix();if(!running)return;
+  for(let i=guptaKaiShots.length-1;i>=0;i--){
+    const shot=guptaKaiShots[i];shot.frames++;
+    const p=Math.min(1,shot.frames/shot.duration);shot.x=shot.startX+(shot.endX-shot.startX)*p;shot.y=shot.startY+(shot.endY-shot.startY)*p;
+    if(p>=1){const victim=shot.target;if(victim&&victim.hp>0&&victim.team!==shot.team)victim.hp=Math.max(0,victim.hp-shot.damage);guptaKaiShots.splice(i,1);}
+  }
+  for(const unit of units)if(unit.id==='gupta-choso'&&unit.guptaBloodBeam&&unit.guptaBloodBeam.frames>0)unit.guptaBloodBeam.frames--;
+};
+const renderBeforeGuptaCombatFix=render;
+render=function(){
+  renderBeforeGuptaCombatFix();
+  for(const shot of guptaKaiShots){ctx.save();ctx.globalAlpha=.95;ctx.shadowColor='#f97316';ctx.shadowBlur=14;ctx.fillStyle='#f97316';ctx.strokeStyle='#7c2d12';ctx.lineWidth=2;ctx.beginPath();ctx.arc(shot.x,shot.y,13,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.shadowBlur=0;ctx.strokeStyle='#ffedd5';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(shot.x-9,shot.y);ctx.quadraticCurveTo(shot.x,shot.y-5,shot.x+9,shot.y);ctx.stroke();ctx.restore();}
+  for(const unit of units){const beam=unit.guptaBloodBeam;if(unit.id!=='gupta-choso'||unit.hp<=0||!beam||beam.frames<=0)continue;ctx.save();ctx.globalAlpha=Math.min(1,beam.frames/4+.25);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(beam.x1,beam.y1);ctx.lineTo(beam.x2,beam.y2);ctx.strokeStyle='#7f1d1d';ctx.lineWidth=15;ctx.shadowColor='#ef4444';ctx.shadowBlur=20;ctx.stroke();ctx.beginPath();ctx.moveTo(beam.x1,beam.y1);ctx.lineTo(beam.x2,beam.y2);ctx.strokeStyle='#fecaca';ctx.lineWidth=5;ctx.shadowBlur=8;ctx.stroke();ctx.restore();}
+};
+`;
+  const kashimoCode=String.raw`// Kashimo (JJK): chain lightning that stuns ~1s + Mythical Beast Amber at 20% HP
+if(Array.isArray(CATALOG.jjk)&&!CATALOG.jjk.some(unit=>unit.id==='kashimo')){
+  CATALOG.jjk.push(make('kashimo','Kashimo','⚡',14000,820,240,3.4,40,22));
+}
+const kashimoChains=[];
+function kashimoChainLightning(unit,primary){
+  const hit=new Set();
+  const chain=[];
+  let current=primary;
+  let dmg=unit.dmg;
+  const stun=60;
+  for(let i=0;i<5&&current;i++){
+    if(hit.has(current)||current.hp<=0||current.team===unit.team)break;
+    hit.add(current);
+    chain.push(current);
+    current.hp=Math.max(0,current.hp-dmg);
+    current.paralyzed=Math.max(current.paralyzed||0,stun);
+    spawnParticles(current.x,current.y,'#38bdf8',16,6,24);
+    spawnParticles(current.x,current.y,'#facc15',8,3,14);
+    const prev=i===0?unit:chain[i-1];
+    kashimoChains.push({x1:prev.x,y1:prev.y,x2:current.x,y2:current.y,frames:14});
+    if(kashimoChains.length>48)kashimoChains.shift();
+    let best=null,bestD=170;
+    for(const enemy of units){
+      if(enemy.team===unit.team||enemy.hp<=0||hit.has(enemy))continue;
+      const d=Math.hypot(enemy.x-current.x,enemy.y-current.y);
+      if(d<bestD){bestD=d;best=enemy;}
+    }
+    current=best;
+    dmg=Math.max(Math.floor(unit.dmg*0.5),Math.floor(dmg*0.7));
+  }
+}
+const attackBeforeKashimo=attack;
+attack=function(unit,target){
+  if(unit.id==='kashimo'){
+    unit.facing=target.x>=unit.x?1:-1;
+    kashimoChainLightning(unit,target);
+    spawnParticles(unit.x,unit.y,'#0ea5e9',12,4,18);
+    return;
+  }
+  return attackBeforeKashimo(unit,target);
+};
+const stepBeforeKashimo=step;
+step=function(){
+  stepBeforeKashimo();if(!running)return;
+  for(let i=kashimoChains.length-1;i>=0;i--){
+    kashimoChains[i].frames--;
+    if(kashimoChains[i].frames<=0)kashimoChains.splice(i,1);
+  }
+  for(const unit of units){
+    if(unit.id!=='kashimo'||unit.hp<=0)continue;
+    if(!unit.mythicalBeastAmber&&unit.maxHp&&unit.hp<=unit.maxHp*0.2){
+      unit.mythicalBeastAmber=true;
+      unit.maxHp=Math.floor(unit.maxHp*3.4);
+      unit.hp=unit.maxHp;
+      unit.dmg=Math.floor(unit.dmg*2.6);
+      unit.speed=(unit.speed||3.4)*2.4;
+      unit.cd=Math.max(10,Math.floor((unit.cd||40)*0.5));
+      unit.size=Math.min(38,(unit.size||22)+8);
+      spawnParticles(unit.x,unit.y,'#fbbf24',44,12,40);
+      spawnParticles(unit.x,unit.y,'#38bdf8',30,9,32);
+    }
+    if(unit.mythicalBeastAmber){
+      unit.kashimoAuraTick=(unit.kashimoAuraTick||0)+1;
+      if(unit.kashimoAuraTick%7===0){
+        const auraR=unit.size+78;
+        for(const enemy of units){
+          if(enemy.team===unit.team||enemy.hp<=0)continue;
+          if(Math.hypot(enemy.x-unit.x,enemy.y-unit.y)<=auraR+enemy.size){
+            enemy.hp=Math.max(0,enemy.hp-Math.floor(unit.dmg*0.2));
+            if(Math.random()<0.28)enemy.paralyzed=Math.max(enemy.paralyzed||0,14);
+            spawnParticles(enemy.x,enemy.y,'#38bdf8',5,2,12);
+          }
+        }
+      }
+    }
+  }
+};
+const renderBeforeKashimo=render;
+render=function(){
+  renderBeforeKashimo();
+  for(const bolt of kashimoChains){
+    ctx.save();
+    ctx.globalAlpha=Math.min(1,bolt.frames/5+0.25);
+    ctx.lineCap='round';
+    const mx=(bolt.x1+bolt.x2)/2+(Math.random()-0.5)*16;
+    const my=(bolt.y1+bolt.y2)/2+(Math.random()-0.5)*16;
+    ctx.beginPath();ctx.moveTo(bolt.x1,bolt.y1);ctx.lineTo(mx,my);ctx.lineTo(bolt.x2,bolt.y2);
+    ctx.strokeStyle='#0ea5e9';ctx.lineWidth=7;ctx.shadowColor='#38bdf8';ctx.shadowBlur=18;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(bolt.x1,bolt.y1);ctx.lineTo(mx,my);ctx.lineTo(bolt.x2,bolt.y2);
+    ctx.strokeStyle='#e0f2fe';ctx.lineWidth=2.5;ctx.shadowBlur=6;ctx.stroke();
+    ctx.restore();
+  }
+  for(const unit of units){
+    if(unit.id!=='kashimo'||unit.hp<=0||!unit.mythicalBeastAmber)continue;
+    ctx.save();
+    const pulse=1+Math.sin((animTick||0)*0.2)*0.09;
+    ctx.globalAlpha=0.3;
+    ctx.beginPath();ctx.arc(unit.x,unit.y,(unit.size+78)*pulse,0,Math.PI*2);
+    ctx.strokeStyle='#38bdf8';ctx.lineWidth=6;ctx.shadowColor='#0ea5e9';ctx.shadowBlur=26;ctx.stroke();
+    ctx.globalAlpha=0.16;
+    ctx.beginPath();ctx.arc(unit.x,unit.y,(unit.size+42)*pulse,0,Math.PI*2);
+    ctx.fillStyle='#fbbf24';ctx.fill();
+    ctx.restore();
+  }
+};
+`;
+  const naoyaCode=String.raw`// Cursed Vengeful Naoya: high-speed charge, regen, blue trail, Domain Expansion
+if(Array.isArray(CATALOG.jjk)&&!CATALOG.jjk.some(unit=>unit.id==='cursed-vengeful-naoya')){
+  CATALOG.jjk.push(make('cursed-vengeful-naoya','Cursed Vengeful Naoya','💨',95000,2200,9999,9.5,8,28));
+}else if(Array.isArray(CATALOG.special)&&!CATALOG.special.some(unit=>unit.id==='cursed-vengeful-naoya')){
+  CATALOG.special.push(make('cursed-vengeful-naoya','Cursed Vengeful Naoya','💨',95000,2200,9999,9.5,8,28));
+}
+const naoyaTrails=[];
+const attackBeforeVengefulNaoya=attack;
+attack=function(unit,target){
+  if(unit.id==='cursed-vengeful-naoya'){
+    // Charge mode: aim at target and keep sprinting; collision damage handled in step
+    unit.facing=target.x>=unit.x?1:-1;
+    unit.naoyaChargeAngle=Math.atan2(target.y-unit.y,target.x-unit.x);
+    unit.naoyaChargeFrames=Math.max(unit.naoyaChargeFrames||0,18);
+    return;
+  }
+  return attackBeforeVengefulNaoya(unit,target);
+};
+const stepBeforeVengefulNaoya=step;
+step=function(){
+  stepBeforeVengefulNaoya();if(!running)return;
+  // fade trails
+  for(let i=naoyaTrails.length-1;i>=0;i--){
+    naoyaTrails[i].life--;
+    if(naoyaTrails[i].life<=0)naoyaTrails.splice(i,1);
+  }
+  for(const unit of units){
+    if(unit.id!=='cursed-vengeful-naoya'||unit.hp<=0)continue;
+    // Strong passive regen
+    if(unit.hp<unit.maxHp){
+      unit.hp=Math.min(unit.maxHp,unit.hp+Math.max(45,Math.floor(unit.maxHp*0.0022)));
+    }
+    // Domain timer: open after ~10s alive/combat, lasts 10s
+    unit.naoyaDomainTimer=(unit.naoyaDomainTimer??0)+1;
+    if(!unit.naoyaDomainActive&&unit.naoyaDomainTimer>=600){
+      unit.naoyaDomainActive=true;
+      unit.naoyaDomainFrames=600; // 10s
+      unit.naoyaDomainTick=0;
+      spawnParticles(unit.x,unit.y,'#38bdf8',50,14,48);
+      spawnParticles(unit.x,unit.y,'#1d4ed8',36,10,40);
+    }
+    if(unit.naoyaDomainActive){
+      unit.naoyaDomainFrames--;
+      unit.naoyaDomainTick=(unit.naoyaDomainTick||0)+1;
+      // every ~1s: 10% current HP drain to enemies in domain (large radius)
+      if(unit.naoyaDomainTick%60===0){
+        const r=Math.min(W,H)*0.55;
+        for(const enemy of units){
+          if(enemy.team===unit.team||enemy.hp<=0)continue;
+          if(Math.hypot(enemy.x-unit.x,enemy.y-unit.y)<=r+enemy.size){
+            enemy.hp=Math.max(0,enemy.hp-Math.floor(enemy.hp*0.10));
+            spawnParticles(enemy.x,enemy.y,'#60a5fa',8,3,16);
+          }
+        }
+      }
+      // every ~2s: big flat damage in domain
+      if(unit.naoyaDomainTick%120===0){
+        const r=Math.min(W,H)*0.55;
+        for(const enemy of units){
+          if(enemy.team===unit.team||enemy.hp<=0)continue;
+          if(Math.hypot(enemy.x-unit.x,enemy.y-unit.y)<=r+enemy.size){
+            enemy.hp=Math.max(0,enemy.hp-Math.floor(unit.dmg*1.8));
+            enemy.paralyzed=Math.max(enemy.paralyzed||0,20);
+            spawnParticles(enemy.x,enemy.y,'#1e40af',14,5,22);
+          }
+        }
+      }
+      if(unit.naoyaDomainFrames<=0){
+        unit.naoyaDomainActive=false;
+        unit.naoyaDomainTimer=0; // can open again after another 10s
+      }
+    }
+    // High-speed charge movement through enemies
+    if(unit.paralyzed>0)continue;
+    const target=typeof nearest==='function'?nearest(units,unit.x,unit.y,o=>o.team!==unit.team&&o.hp>0):null;
+    let ang=unit.naoyaChargeAngle;
+    if(target){
+      ang=Math.atan2(target.y-unit.y,target.x-unit.x);
+      unit.naoyaChargeAngle=ang;
+      unit.facing=Math.cos(ang)>=0?1:-1;
+    }else if(ang==null){
+      ang=unit.facing>=0?0:Math.PI;
+    }
+    const spd=(unit.speed||9.5)*1.15;
+    unit.x=Math.max(unit.size+4,Math.min(W-unit.size-4,unit.x+Math.cos(ang)*spd));
+    unit.y=Math.max(unit.size+4,Math.min(H-unit.size-4,unit.y+Math.sin(ang)*spd));
+    // Bounce off edges slightly so he keeps circulating
+    if(unit.x<=unit.size+6||unit.x>=W-unit.size-6)unit.naoyaChargeAngle=Math.PI-ang;
+    if(unit.y<=unit.size+6||unit.y>=H-unit.size-6)unit.naoyaChargeAngle=-ang;
+    // Collision damage: run straight through
+    unit.naoyaHitCD=(unit.naoyaHitCD||0)-1;
+    for(const enemy of units){
+      if(enemy.team===unit.team||enemy.hp<=0)continue;
+      const d=Math.hypot(enemy.x-unit.x,enemy.y-unit.y);
+      if(d<=unit.size+enemy.size+6){
+        if(unit.naoyaHitCD<=0||!unit.naoyaLastHit||unit.naoyaLastHit!==enemy){
+          enemy.hp=Math.max(0,enemy.hp-unit.dmg);
+          enemy.paralyzed=Math.max(enemy.paralyzed||0,10);
+          spawnParticles(enemy.x,enemy.y,'#3b82f6',12,4,18);
+          unit.naoyaHitCD=6;
+          unit.naoyaLastHit=enemy;
+        }
+      }
+    }
+    // Blue trail
+    if((unit.naoyaTrailTick=(unit.naoyaTrailTick||0)+1)%2===0){
+      naoyaTrails.push({x:unit.x,y:unit.y,size:unit.size*0.85,life:18,max:18});
+      if(naoyaTrails.length>80)naoyaTrails.shift();
+    }
+  }
+};
+const renderBeforeVengefulNaoya=render;
+render=function(){
+  renderBeforeVengefulNaoya();
+  // Blue speed trail
+  for(const t of naoyaTrails){
+    ctx.save();
+    const a=t.life/t.max;
+    ctx.globalAlpha=a*0.55;
+    ctx.beginPath();
+    ctx.arc(t.x,t.y,t.size*(0.5+0.5*a),0,Math.PI*2);
+    ctx.fillStyle='#38bdf8';
+    ctx.shadowColor='#0ea5e9';
+    ctx.shadowBlur=16;
+    ctx.fill();
+    ctx.restore();
+  }
+  for(const unit of units){
+    if(unit.id!=='cursed-vengeful-naoya'||unit.hp<=0)continue;
+    // Domain screen / area effect
+    if(unit.naoyaDomainActive&&unit.naoyaDomainFrames>0){
+      const r=Math.min(W,H)*0.55;
+      const pulse=1+Math.sin((animTick||0)*0.15)*0.04;
+      ctx.save();
+      // dark vignette / sure-hit wash
+      ctx.globalAlpha=0.22+0.08*Math.sin((animTick||0)*0.12);
+      ctx.fillStyle='#0f172a';
+      ctx.fillRect(0,0,W,H);
+      // domain circle
+      ctx.globalAlpha=0.35;
+      ctx.beginPath();
+      ctx.arc(unit.x,unit.y,r*pulse,0,Math.PI*2);
+      const grad=ctx.createRadialGradient(unit.x,unit.y,r*0.2,unit.x,unit.y,r);
+      grad.addColorStop(0,'rgba(56,189,248,0.45)');
+      grad.addColorStop(0.55,'rgba(30,64,175,0.25)');
+      grad.addColorStop(1,'rgba(15,23,42,0)');
+      ctx.fillStyle=grad;
+      ctx.fill();
+      ctx.globalAlpha=0.7;
+      ctx.beginPath();
+      ctx.arc(unit.x,unit.y,r*pulse,0,Math.PI*2);
+      ctx.strokeStyle='#38bdf8';
+      ctx.lineWidth=5;
+      ctx.shadowColor='#60a5fa';
+      ctx.shadowBlur=28;
+      ctx.stroke();
+      // inner ring pulse
+      ctx.globalAlpha=0.4;
+      ctx.beginPath();
+      ctx.arc(unit.x,unit.y,(r*0.35)*(1+Math.sin((animTick||0)*0.25)*0.1),0,Math.PI*2);
+      ctx.strokeStyle='#e0f2fe';
+      ctx.lineWidth=2;
+      ctx.stroke();
+      // scan lines / sure-hit texture
+      ctx.globalAlpha=0.08;
+      ctx.strokeStyle='#93c5fd';
+      ctx.lineWidth=1;
+      for(let y=0;y<H;y+=6){
+        ctx.beginPath();ctx.moveTo(0,y+((animTick||0)%6));ctx.lineTo(W,y+((animTick||0)%6));ctx.stroke();
+      }
+      ctx.restore();
+    }
+    // body glow while charging
+    ctx.save();
+    ctx.globalAlpha=0.35;
+    ctx.beginPath();
+    ctx.arc(unit.x,unit.y,unit.size+10+Math.sin((animTick||0)*0.3)*3,0,Math.PI*2);
+    ctx.strokeStyle='#38bdf8';
+    ctx.lineWidth=4;
+    ctx.shadowColor='#0ea5e9';
+    ctx.shadowBlur=18;
+    ctx.stroke();
+    ctx.restore();
+  }
+};
+`;
+  try{
+    const response=await fetch(sourceUrl);
+    if(!response.ok)throw new Error('Current game source unavailable');
+    let html=await response.text();
+    const declaration='const legendaryEnhancement=`';
+    const insertion='+canadaSwordUpdate+legendaryEnhancement+html.slice(insertion);';
+    if(!html.includes(declaration)||!html.includes(insertion))throw new Error('Verified game extension points unavailable');
+    html=html.replace(declaration,'const guptaEnhancement=`'+guptaCode+'`;\nconst kashimoEnhancement=`'+kashimoCode+'`;\nconst vengefulNaoyaEnhancement=`'+naoyaCode+'`;\n'+declaration);
+    html=html.replace(insertion,'+canadaSwordUpdate+legendaryEnhancement+guptaEnhancement+kashimoEnhancement+vengefulNaoyaEnhancement+html.slice(insertion);');
+    const renderAnchor='const renderBeforeGuptaEmperor=render;';
+    if(!html.includes(renderAnchor))throw new Error('Gupta combat extension point unavailable');
+    html=html.replace(renderAnchor,combatFix+'\n'+renderAnchor);
+    document.open();document.write(html);document.close();
+  }catch(error){document.getElementById('load-status').hidden=true;document.getElementById('load-error').hidden=false;console.error(error);}
+})();
+</script>
+</body>
+</html>
